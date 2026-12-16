@@ -17,11 +17,14 @@ header h1{font-size:17px}header .sub{font-size:12px;opacity:.8;margin-top:2px}
 main{padding:12px;max-width:640px;margin:0 auto}
 .card{background:#fff;border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
 .card h2{font-size:14px;color:var(--p);margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px}
-.card h2 small{color:var(--mut);font-weight:400;font-size:12px}
+.card h2 small,summary small{color:var(--mut);font-weight:400;font-size:12px}
+summary{font-size:14px;font-weight:700;color:var(--p);list-style:none;display:flex;justify-content:space-between;align-items:center;cursor:pointer}
+summary::-webkit-details-marker{display:none}
 nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom);z-index:10}
 nav button{flex:1;border:0;background:none;padding:9px 0 8px;font-size:12px;color:var(--mut);font-weight:600}
 nav button.on{color:var(--p)}nav button i{display:block;font-style:normal;font-size:19px;margin-bottom:1px}
-input[type=text],input[type=number],input[type=date],textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:16px;font-family:inherit;background:#fafbfc;color:inherit}
+input[type=text],input[type=number],input[type=date],textarea,select{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:16px;font-family:inherit;background:#fafbfc;color:inherit}
+select{-webkit-appearance:none;appearance:none}
 textarea{min-height:110px;resize:vertical;line-height:1.5}
 .task{display:flex;gap:8px;align-items:center;margin-bottom:8px}.task input[type=text]{flex:1}
 .chk{width:32px;height:32px;border-radius:9px;border:2px solid var(--line);background:#fff;flex:none;font-size:16px;color:transparent;font-weight:700}
@@ -35,7 +38,7 @@ textarea{min-height:110px;resize:vertical;line-height:1.5}
 .step span{min-width:40px;text-align:center;font-weight:700}
 .bar{height:8px;background:#e9edf2;border-radius:4px;overflow:hidden;margin-top:4px}
 .bar>div{height:100%;background:var(--p);border-radius:4px}.bar>div.done{background:var(--ok)}
-.kpi{margin-bottom:10px}.kpi .top{display:flex;justify-content:space-between;font-size:13px}
+.kpi{margin-bottom:10px}.kpi .top{display:flex;justify-content:space-between;font-size:13px;gap:8px}
 .big{font-size:30px;font-weight:800;color:var(--p);margin-bottom:8px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .stat{background:#f6f8fb;border-radius:10px;padding:10px}.stat .k{font-size:12px;color:var(--mut)}.stat .v{font-size:18px;font-weight:700;margin-top:2px}
@@ -56,15 +59,22 @@ textarea{min-height:110px;resize:vertical;line-height:1.5}
 .btn{width:100%;padding:12px;border-radius:10px;border:0;background:var(--p);color:#fff;font-weight:700;font-size:15px;margin-top:8px}
 .btn.sub{background:#e9edf2;color:var(--p)}
 table{width:100%;border-collapse:collapse;font-size:13px}
-th,td{padding:7px 3px;border-bottom:1px solid var(--line);text-align:center;white-space:nowrap}
+th,td{padding:7px 4px;border-bottom:1px solid var(--line);text-align:center;white-space:nowrap}
 th{color:var(--mut);font-weight:600;font-size:12px}td:first-child,th:first-child{text-align:left}
 .mut{color:var(--mut);font-size:12px}
+.item{border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px;background:#fbfcfd}
+.row{display:flex;gap:6px;margin-bottom:6px;align-items:flex-end}.row:last-child{margin-bottom:0}.row.end{justify-content:flex-end;align-items:center}
+.fld{display:flex;flex-direction:column;min-width:0}.fld input,.fld select{padding:8px}
+.sm{font-size:11px;color:var(--mut);margin-bottom:3px;font-weight:600}
+.ibtn{width:36px;height:34px;border-radius:8px;border:1px solid var(--line);background:#fff;flex:none;font-size:14px;color:var(--p)}
+.cb{display:flex;align-items:center;gap:6px;font-size:13px;margin-right:auto}.cb input{width:18px;height:18px}
+.add{width:100%;padding:11px;border:1.5px dashed #b8c2cf;border-radius:10px;background:none;color:var(--p);font-weight:700;font-size:14px;margin-top:2px}
 .toast{position:fixed;left:50%;bottom:95px;transform:translateX(-50%);background:#222;color:#fff;padding:9px 16px;border-radius:20px;font-size:13px;opacity:0;transition:.3s;pointer-events:none;z-index:20;white-space:nowrap}
 .toast.show{opacity:1}
 </style>
 </head>
 <body>
-<header><h1>Focus &amp; Deliver</h1><div class="sub" id="hsub"></div></header>
+<header><h1 id="htitle"></h1><div class="sub" id="hsub"></div></header>
 <main></main>
 <div class="toast" id="toast"></div>
 <nav>
@@ -76,23 +86,44 @@ th{color:var(--mut);font-weight:600;font-size:12px}td:first-child,th:first-child
 </nav>
 <script>
 const KEY='myos-v1';
-const G=(lv,name,goal)=>({lv,name,goal,q:['','','','']});
+const uid=()=>Math.random().toString(36).slice(2,9);
+const clone=o=>JSON.parse(JSON.stringify(o));
+const LV={f:'집중',m:'유지',d:'결정',s:'보류'};
+const HT={check:'체크 (주간 횟수)',step:'카운터 (주간 합계)',num:'숫자 입력 (주간 평균)'};
+const DIR={up:'높을수록 좋음',down:'낮을수록 좋음'};
+const QC={'○':'#2e9e6b','△':'#cf9a0b','×':'#c0392b'},QO=['','△','○','×'];
+const DOW=['일','월','화','수','목','금','토'],WK=['월','화','수','목','금','토','일'],WKI=[1,2,3,4,5,6,0];
+const G=(id,lv,name,goal,metric)=>({id,lv,name,goal,metric,q:['','','','']});
 const DEF={
- targets:{weight:4,simnex:6,papers:2,english:5,sleep:7,career:1},
- goals:[G('f','Career','대표 AX 프로젝트 1~2건 완결'),G('f','Simnex + Research','DES Core MVP · FlexSim 검증 · 논문 초안'),G('m','English','OPIc IH (Q2) → 회화 유지'),G('m','Finance','성장자산 / 주택·결혼 자금 분리'),G('m','Health','주 4회 웨이트 · 수면 7h'),G('d','Graduate School','진학 여부·과정·시기 결정 (Q2)'),G('s','Chinese','하루 10~15분 습관 (KPI 제외)')],
+ ver:2,title:'Focus & Deliver',slogan:'시작한 것을 완성하자',
+ goals:[G('g1','f','Career','대표 AX 프로젝트 1~2건 완결','개선 지표 __%'),G('g2','f','Simnex + Research','DES Core MVP · FlexSim 검증 · 논문 초안','오차 __% / 학회 1건'),G('g3','m','English','OPIc IH (Q2) → 회화 유지','등급'),G('g4','m','Finance','성장자산 / 주택·결혼 자금 분리','순자산 __억'),G('g5','m','Health','주 4회 웨이트 · 수면 7h','체지방 __% / 골격근 __kg'),G('g6','d','Graduate School','진학 여부·과정·시기 결정','Q2까지 결정'),G('g7','s','Chinese','하루 10~15분 습관','KPI 제외')],
+ habits:[
+  {id:'weight',name:'웨이트',type:'check',unit:'회',step:1,target:4,kpi:true},
+  {id:'english',name:'영어 스피킹 20분',type:'check',unit:'일',step:1,target:5,kpi:true},
+  {id:'simnex',name:'Simnex 개발',type:'step',unit:'h',step:0.5,target:6,kpi:true},
+  {id:'papers',name:'논문·선행연구',type:'step',unit:'편',step:1,target:2,kpi:true},
+  {id:'sleep',name:'수면',type:'num',unit:'h',step:0.5,target:7,kpi:true},
+  {id:'career',name:'본업 대표 프로젝트 진척',type:'check',unit:'회',step:1,target:1,kpi:true},
+  {id:'chinese',name:'중국어 10분',type:'check',unit:'일',step:1,target:0,kpi:false}],
+ themes:['Weekly Review','Simnex','Research','Simnex','Grad / Research','휴식 · 버퍼','Simnex 집중'],
  ddays:[{name:'OPIc IH',date:'2027-06-30'},{name:'대학원 결정',date:'2027-06-30'},{name:'Simnex MVP',date:'2027-09-30'},{name:'2027 마감',date:'2027-12-31'}],
- assetGoal:10,days:{},weeks:{},months:{}
+ mfields:[{id:'nw',name:'순자산',unit:'억',goal:10,dir:'up'},{id:'hf',name:'주택·결혼 자금',unit:'억',goal:'',dir:'up'},{id:'wt',name:'체중',unit:'kg',goal:'',dir:'down'},{id:'bf',name:'체지방률',unit:'%',goal:'',dir:'down'},{id:'mu',name:'골격근량',unit:'kg',goal:'',dir:'up'},{id:'wa',name:'허리둘레',unit:'cm',goal:'',dir:'down'}],
+ rqs:[{id:'wins',name:'이번 주 핵심 성과'},{id:'delays',name:'밀린 일과 원인'},{id:'keep',name:'KEEP 1'},{id:'change',name:'CHANGE 1'},{id:'remove',name:'삭제·재배치할 일정'}],
+ days:{},weeks:{},months:{}
 };
-const THEME=['Weekly Review','Simnex','Research','Simnex','Grad / Research','휴식 · 버퍼','Simnex 집중'];
-const DOW=['일','월','화','수','목','금','토'],WK=['월','화','수','목','금','토','일'];
-const LV={f:'집중',m:'유지',d:'결정',s:'보류'},QC={'○':'#2e9e6b','△':'#cf9a0b','×':'#c0392b'},QO=['','△','○','×'];
-const KPI=[['weight','웨이트','회'],['simnex','Simnex 개발','h'],['papers','논문·선행연구','편'],['english','영어 스피킹','일'],['sleep','평균 수면','h'],['career','본업 대표 프로젝트','회']];
-const HAB=[{k:'weight',n:'웨이트',t:'tog'},{k:'english',n:'영어 스피킹 20분',t:'tog'},{k:'simnex',n:'Simnex 개발 (h)',t:'step',s:.5},{k:'papers',n:'논문·선행연구 (편)',t:'step',s:1},{k:'sleep',n:'수면 (h)',t:'in'},{k:'career',n:'본업 대표 프로젝트 진척',t:'tog'},{k:'chinese',n:'중국어 10분 (KPI 제외)',t:'tog'}];
-const MF=[['nw','순자산','억'],['hf','주택·결혼 자금','억'],['wt','체중','kg'],['bf','체지방률','%'],['mu','골격근량','kg'],['wa','허리둘레','cm']];
 
 let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S||typeof S!=='object')S={};
-function fill(){for(const k in DEF)if(S[k]===undefined)S[k]=JSON.parse(JSON.stringify(DEF[k]))}
+function migrate(){
+ if(S.ver===2)return;
+ const t=S.targets||{};
+ if(!S.habits)S.habits=clone(DEF.habits).map(h=>(h.kpi&&t[h.id]!==undefined)?Object.assign(h,{target:+t[h.id]}):h);
+ if(Array.isArray(S.goals))S.goals.forEach(g=>{if(!g.id)g.id=uid();if(g.metric===undefined)g.metric='';if(!Array.isArray(g.q))g.q=['','','','']});
+ if(!S.mfields){S.mfields=clone(DEF.mfields);if(S.assetGoal)S.mfields[0].goal=+S.assetGoal}
+ if(S.weeks&&Array.isArray(S.goals))for(const m in S.weeks){const w=S.weeks[m];if(w&&(w.cs||w.ss)){w.rate=w.rate||{};if(w.cs&&S.goals[0])w.rate[S.goals[0].id]=w.cs;if(w.ss&&S.goals[1])w.rate[S.goals[1].id]=w.ss;delete w.cs;delete w.ss}}
+ delete S.targets;delete S.assetGoal;S.ver=2;
+}
+function fill(){for(const k in DEF)if(S[k]===undefined)S[k]=clone(DEF[k])}
 function save(){localStorage.setItem(KEY,JSON.stringify(S))}
 
 const $=s=>document.querySelector(s);
@@ -105,139 +136,188 @@ const monday=s=>{const d=parse(s);d.setDate(d.getDate()-(d.getDay()+6)%7);return
 const isoW=s=>{const d=parse(s);d.setDate(d.getDate()+3-(d.getDay()+6)%7);const y=new Date(d.getFullYear(),0,4);return 1+Math.round(((d-y)/864e5-3+(y.getDay()+6)%7)/7)};
 const md=s=>{const d=parse(s);return(d.getMonth()+1)+'/'+d.getDate()};
 const addM=(k,n)=>{const[y,m]=k.split('-').map(Number);const d=new Date(y,m-1+n,1);return d.getFullYear()+'-'+pad(d.getMonth()+1)};
-const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const r1=n=>Math.round(n*100)/100;
 
+/* ---- data ops ---- */
 function dW(k){if(!S.days[k])S.days[k]={};if(!S.days[k].h)S.days[k].h={};return S.days[k]}
 function setD(k,f,v){dW(k)[f]=v;save()}
 function tog(k,f){const d=dW(k);d[f]=!d[f];save();render()}
-function togH(k,f){const h=dW(k).h;h[f]=!h[f];save();render()}
-function stepH(k,f,s){const h=dW(k).h;h[f]=Math.max(0,Math.round(((+h[f]||0)+s)*10)/10);save();render()}
-function setH(k,f,v){dW(k).h[f]=v===''?'':+v;save()}
+function togH(k,id){const h=dW(k).h;h[id]=!h[id];save();render()}
+function stepH(k,id,dir){const hb=S.habits.find(x=>x.id===id),s=+(hb&&hb.step)||1,h=dW(k).h;h[id]=Math.max(0,r1((+h[id]||0)+dir*s));save();render()}
+function setH(k,id,v){dW(k).h[id]=v===''?'':+v;save()}
 function wW(m){if(!S.weeks[m])S.weeks[m]={};if(!S.weeks[m].top3)S.weeks[m].top3=[{},{},{}];return S.weeks[m]}
 function setW(m,f,v){wW(m)[f]=v;save()}
+function setRate(m,id,v){const w=wW(m);(w.rate||(w.rate={}))[id]=v;save();render()}
 function setTop(m,i,v){wW(m).top3[i].t=v;save()}
 function togTop(m,i){const o=wW(m).top3[i];o.d=!o.d;save();render()}
 function setM(k,f,v){(S.months[k]||(S.months[k]={}))[f]=v;save()}
 function cycQ(i,j){const g=S.goals[i];g.q[j]=QO[(QO.indexOf(g.q[j])+1)%4];save();render()}
 
+/* ---- list editing ---- */
+function mv(l,i,d){const a=S[l],j=i+d;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];save();render()}
+function del(l,i,n){if(!confirm(`'${n||'항목'}'을(를) 삭제할까요?`))return;S[l].splice(i,1);save();render();toast('삭제했어요')}
+function sv(l,i,f,v,num){S[l][i][f]=num?(v===''?'':+v):v;save()}
+function addI(l){const mk={goals:()=>({id:uid(),lv:'m',name:'새 목표',goal:'',metric:'',q:['','','','']}),habits:()=>({id:uid(),name:'새 루틴',type:'check',unit:'회',step:1,target:0,kpi:true}),ddays:()=>({name:'새 D-Day',date:''}),mfields:()=>({id:uid(),name:'새 항목',unit:'',goal:'',dir:'up'}),rqs:()=>({id:uid(),name:'새 질문'})};S[l].push(mk[l]());OP[l]=true;save();render();toast('추가했어요. 내용을 수정하세요')}
+
+/* ---- stats ---- */
+const hv=(id,k)=>((S.days[k]||{}).h||{})[id];
 function wstats(mon){
- const T=S.targets,v={weight:0,simnex:0,papers:0,english:0,sleep:0,career:0};let sn=0;
- for(let i=0;i<7;i++){const h=(S.days[add(mon,i)]||{}).h||{};
-  if(h.weight)v.weight++;if(h.english)v.english++;if(h.career)v.career++;
-  v.simnex+=+h.simnex||0;v.papers+=+h.papers||0;if(+h.sleep>0){v.sleep+=+h.sleep;sn++}}
- v.simnex=Math.round(v.simnex*10)/10;v.sleep=sn?Math.round(v.sleep/sn*10)/10:0;
- const met={};let score=0;for(const k in v){met[k]=v[k]>0&&v[k]>=T[k];if(met[k])score++}
- return{v,met,score};
+ const res={};let score=0,n=0;
+ S.habits.forEach(h=>{let v=0,c=0;
+  for(let i=0;i<7;i++){const x=hv(h.id,add(mon,i));if(h.type==='check'){if(x)v++}else if(h.type==='step'){v+=+x||0}else if(+x>0){v+=+x;c++}}
+  if(h.type==='num')v=c?v/c:0;v=Math.round(v*10)/10;
+  const t=+h.target||0,met=t>0&&v>=t;res[h.id]={v,met,t};
+  if(h.kpi&&t>0){n++;if(met)score++}});
+ return{res,score,n};
 }
-function lvl(k){const h=(S.days[k]||{}).h||{};let n=0;
- if(h.weight)n++;if(h.english)n++;if(h.career)n++;if(+h.simnex>0)n++;if(+h.papers>0)n++;if(+h.sleep>=S.targets.sleep)n++;return n}
+function dayDone(h,x){if(h.type==='check')return!!x;if(h.type==='step')return +x>0;return +h.target>0?+x>=+h.target:+x>0}
+function lvl(k){let l=0,n=0;S.habits.forEach(h=>{if(!h.kpi)return;n++;if(dayDone(h,hv(h.id,k)))l++});return[l,n]}
 function qInfo(){const t=parse(today()),qs=new Date(t.getFullYear(),Math.floor(t.getMonth()/3)*3,1);
  let m=monday(ymd(qs));if(m<ymd(qs))m=add(m,7);const end=monday(today());let done=0;
  for(;m<=end;m=add(m,7))if(S.weeks[m]&&S.weeks[m].done)done++;
  return{q:Math.floor(t.getMonth()/3)+1,done}}
 function streak(){let m=monday(today());if(!(S.weeks[m]&&S.weeks[m].done))m=add(m,-7);let c=0;while(S.weeks[m]&&S.weeks[m].done){c++;m=add(m,-7)}return c}
-function lastM(f){const r=[];for(const k of Object.keys(S.months).sort().reverse()){const v=S.months[k][f];if(v!==''&&v!=null){r.push(+v);if(r.length==2)break}}return r}
+function hist(id){return Object.keys(S.months).sort().map(k=>S.months[k][id]).filter(v=>v!==''&&v!=null&&!isNaN(+v)).map(Number)}
 
+/* ---- home ---- */
 function renderHome(){
- const t=today(),dw=parse(t).getDay(),d=S.days[t]||{},mon=monday(t),ws=wstats(mon),w=S.weeks[mon]||{},T=S.targets;
- let h=`<div class="card"><h2>오늘의 MIT <small>${DOW[dw]}요일 · ${THEME[dw]}</small></h2>`;
+ const t=today(),dw=parse(t).getDay(),d=S.days[t]||{},mon=monday(t),ws=wstats(mon),w=S.weeks[mon]||{};
+ let h=`<div class="card"><h2>오늘의 MIT <small>${DOW[dw]}요일 · ${esc(S.themes[dw])}</small></h2>`;
  h+=d.mit?`<div class="task"><button class="chk ${d.mitD?'on':''}" onclick="tog('${t}','mitD')">✓</button><b style="flex:1">${esc(d.mit)}</b></div>`:`<p class="mut">아직 오늘의 MIT를 정하지 않았어요.</p>`;
  h+=`<button class="btn sub" onclick="goDay('${t}')">오늘 기록하기</button></div>`;
- h+=`<div class="card"><h2>이번 주 스코어카드 <small>W${isoW(mon)} · ${md(mon)}~${md(add(mon,6))}</small></h2><div class="big">${ws.score}<small style="font-size:14px;color:var(--mut);font-weight:600"> / 6 달성</small></div>`;
- KPI.forEach(([k,n,u])=>{const p=T[k]?Math.min(100,ws.v[k]/T[k]*100):0;
-  h+=`<div class="kpi"><div class="top"><b>${n}</b><span>${ws.v[k]} / ${T[k]}${u}</span></div><div class="bar"><div class="${ws.met[k]?'done':''}" style="width:${p}%"></div></div></div>`});
+ const kh=S.habits.filter(x=>x.kpi&&+x.target>0);
+ h+=`<div class="card"><h2>이번 주 스코어카드 <small>W${isoW(mon)} · ${md(mon)}~${md(add(mon,6))}</small></h2>`;
+ if(!kh.length)h+='<p class="mut">설정 → 루틴·스코어카드에서 주간 목표를 정하세요.</p>';
+ else{h+=`<div class="big">${ws.score}<small style="font-size:14px;color:var(--mut);font-weight:600"> / ${ws.n} 달성</small></div>`;
+  kh.forEach(x=>{const r=ws.res[x.id],p=Math.min(100,r.v/r.t*100);
+   h+=`<div class="kpi"><div class="top"><b>${esc(x.name)}</b><span>${r.v} / ${r.t}${esc(x.unit)}</span></div><div class="bar"><div class="${r.met?'done':''}" style="width:${p}%"></div></div></div>`})}
  h+='</div>';
  const top=w.top3||[];
  h+=`<div class="card"><h2>이번 주 핵심 3 <small style="color:var(--d)" onclick="goWeek('${mon}')">편집 ›</small></h2>`;
  if(!top.some(x=>x&&x.t))h+='<p class="mut">주간 탭에서 이번 주 핵심 3을 정하세요.</p>';
  top.forEach((x,i)=>{if(x&&x.t)h+=`<div class="task"><button class="chk ${x.d?'on':''}" onclick="togTop('${mon}',${i})">✓</button><span style="flex:1">${esc(x.t)}</span></div>`});
  h+='</div>';
- h+=`<div class="card"><h2>D-Day</h2><div class="grid2">`+S.ddays.filter(x=>x.date).map(x=>{const n=Math.round((parse(x.date)-parse(t))/864e5);return`<div class="stat"><div class="k">${esc(x.name)}</div><div class="v">${n>0?'D-'+n:n==0?'D-Day':'D+'+(-n)}</div></div>`}).join('')+'</div></div>';
+ const dd=S.ddays.filter(x=>x.date);
+ if(dd.length)h+=`<div class="card"><h2>D-Day</h2><div class="grid2">`+dd.map(x=>{const n=Math.round((parse(x.date)-parse(t))/864e5);return`<div class="stat"><div class="k">${esc(x.name)}</div><div class="v">${n>0?'D-'+n:n==0?'D-Day':'D+'+(-n)}</div></div>`}).join('')+'</div></div>';
  const st=add(mon,-21);
  h+=`<div class="card"><h2>최근 4주 루틴 <small>진할수록 많이 실행 · 누르면 이동</small></h2><div class="heat">`+WK.map(x=>`<span>${x}</span>`).join('');
- for(let i=0;i<28;i++){const k=add(st,i),fu=k>t,l=fu?0:lvl(k);
-  h+=`<div onclick="goDay('${k}')" style="background:${fu?'#f7f8fa':l?`rgba(31,58,95,${.18+l/6*.82})`:'#e9edf2'};color:${l>=3?'#fff':'#666'};${k==t?'outline:2px solid var(--f);':''}">${parse(k).getDate()}</div>`}
+ for(let i=0;i<28;i++){const k=add(st,i),fu=k>t,[l,n]=fu?[0,1]:lvl(k),r=n?l/n:0;
+  h+=`<div onclick="goDay('${k}')" style="background:${fu?'#f7f8fa':l?`rgba(31,58,95,${.18+r*.82})`:'#e9edf2'};color:${r>=.5?'#fff':'#666'};${k==t?'outline:2px solid var(--f);':''}">${parse(k).getDate()}</div>`}
  h+='</div></div>';
  const q=qInfo();
  h+=`<div class="card"><h2>주간 리뷰</h2><div class="grid2"><div class="stat"><div class="k">Q${q.q} 리뷰 완료</div><div class="v">${q.done} / 13</div></div><div class="stat"><div class="k">연속 리뷰</div><div class="v">${streak()}주</div></div></div>`+(dw==0&&!w.done?`<button class="btn" onclick="goWeek('${mon}')">오늘은 주간 리뷰하는 날</button>`:'')+'</div>';
- const fm=(a,u)=>a.length?a[0]+u+(a.length>1?` <small class="mut">(${a[0]-a[1]>=0?'+':''}${Math.round((a[0]-a[1])*100)/100})</small>`:''):'-';
- const nw=lastM('nw'),ap=nw.length?Math.min(100,nw[0]/S.assetGoal*100):0;
- h+=`<div class="card"><h2>숫자 <small>월간 기록 기준</small></h2><div class="kpi"><div class="top"><b>순자산 → ${S.assetGoal}억</b><span>${nw.length?nw[0]+'억 ('+Math.round(ap)+'%)':'-'}</span></div><div class="bar"><div style="width:${ap}%"></div></div></div><div class="grid2"><div class="stat"><div class="k">주택·결혼 자금</div><div class="v">${fm(lastM('hf'),'억')}</div></div><div class="stat"><div class="k">체중</div><div class="v">${fm(lastM('wt'),'kg')}</div></div><div class="stat"><div class="k">체지방률</div><div class="v">${fm(lastM('bf'),'%')}</div></div><div class="stat"><div class="k">골격근량</div><div class="v">${fm(lastM('mu'),'kg')}</div></div></div></div>`;
+ if(S.mfields.length){let bars='',stats='';
+  S.mfields.forEach(f=>{const a=hist(f.id),cur=a[a.length-1],prev=a[a.length-2],hasG=f.goal!==''&&f.goal!=null&&!isNaN(+f.goal);
+   const dl=a.length>1?` <small class="mut">(${cur-prev>=0?'+':''}${r1(cur-prev)})</small>`:'';
+   if(hasG){let p=0;const g=+f.goal;
+    if(a.length){if(f.dir==='down'){const f0=a[0];p=f0<=g?100:Math.max(0,Math.min(100,(f0-cur)/(f0-g)*100))}else p=g>0?Math.min(100,cur/g*100):0}
+    bars+=`<div class="kpi"><div class="top"><b>${esc(f.name)} → ${g}${esc(f.unit)}</b><span>${a.length?cur+esc(f.unit)+' ('+Math.round(p)+'%)':'-'}</span></div><div class="bar"><div class="${p>=100?'done':''}" style="width:${p}%"></div></div></div>`}
+   else stats+=`<div class="stat"><div class="k">${esc(f.name)}</div><div class="v">${a.length?cur+esc(f.unit)+dl:'-'}</div></div>`});
+  h+=`<div class="card"><h2>숫자 <small>월간 기록 기준</small></h2>${bars}${stats?`<div class="grid2">${stats}</div>`:''}</div>`}
  h+=`<div class="card"><h2>연간 목표 <small>Q칸을 눌러 ○△× 변경</small></h2>`;
- S.goals.forEach((g,i)=>{h+=`<div class="goal"><div style="flex:1;min-width:0"><span class="tag ${g.lv}">${LV[g.lv]}</span><b>${esc(g.name)}</b><div class="mut">${esc(g.goal)}</div></div><div class="qs">${g.q.map((s,j)=>`<button onclick="cycQ(${i},${j})" style="${j==q.q-1?'border:2px solid var(--p);':''}color:${QC[s]||'#bbb'}">${s||'Q'+(j+1)}</button>`).join('')}</div></div>`});
+ if(!S.goals.length)h+='<p class="mut">설정에서 목표를 추가하세요.</p>';
+ S.goals.forEach((g,i)=>{h+=`<div class="goal"><div style="flex:1;min-width:0"><span class="tag ${g.lv}">${LV[g.lv]||''}</span><b>${esc(g.name)}</b><div class="mut">${esc(g.goal)}${g.metric?' · '+esc(g.metric):''}</div></div><div class="qs">${g.q.map((s,j)=>`<button onclick="cycQ(${i},${j})" style="${j==q.q-1?'border:2px solid var(--p);':''}color:${QC[s]||'#bbb'}">${s||'Q'+(j+1)}</button>`).join('')}</div></div>`});
  $('main').innerHTML=h+'</div>';
 }
 
-function row(k,f,fd,ph,d){return`<div class="lbl ${f=='mit'?'mit':''}">${ph}</div><div class="task"><button class="chk ${d[fd]?'on':''}" onclick="tog('${k}','${fd}')">✓</button><input type="text" value="${esc(d[f])}" oninput="setD('${k}','${f}',this.value)"></div>`}
+/* ---- day ---- */
+function trow(k,f,fd,ph,d){return`<div class="lbl ${f=='mit'?'mit':''}">${ph}</div><div class="task"><button class="chk ${d[fd]?'on':''}" onclick="tog('${k}','${fd}')">✓</button><input type="text" value="${esc(d[f])}" oninput="setD('${k}','${f}',this.value)"></div>`}
 function renderDay(){
  const k=curD,d=S.days[k]||{},h=d.h||{},dw=parse(k).getDay();
- let x=`<div class="datebar"><button onclick="curD=add(curD,-1);render()">‹</button><div class="t">${md(k)} (${DOW[dw]})<small>${THEME[dw]}${k==today()?' · 오늘':''}</small></div><button onclick="curD=add(curD,1);render()">›</button></div>`;
+ let x=`<div class="datebar"><button onclick="curD=add(curD,-1);render()">‹</button><div class="t">${md(k)} (${DOW[dw]})<small>${esc(S.themes[dw])}${k==today()?' · 오늘':''}</small></div><button onclick="curD=add(curD,1);render()">›</button></div>`;
  if(k!=today())x+=`<button class="btn sub" style="margin:-4px 0 12px" onclick="curD=today();render()">오늘로 이동</button>`;
- x+=`<div class="card"><h2>1 + 2 <small>개인 성장 과제</small></h2>`+row(k,'mit','mitD','★ MIT · 오늘 반드시 진척시킬 1개',d)+row(k,'s1','s1D','Supporting ①',d)+row(k,'s2','s2D','Supporting ②',d)+'</div>';
+ x+=`<div class="card"><h2>1 + 2 <small>개인 성장 과제</small></h2>`+trow(k,'mit','mitD','★ MIT · 오늘 반드시 진척시킬 1개',d)+trow(k,'s1','s1D','Supporting ①',d)+trow(k,'s2','s2D','Supporting ②',d)+'</div>';
  x+=`<div class="card"><h2>Routine <small>체크만</small></h2>`;
- HAB.forEach(o=>{x+=`<div class="hab"><span>${o.n}</span>`+(o.t=='tog'?`<button class="tg ${h[o.k]?'on':''}" onclick="togH('${k}','${o.k}')">${h[o.k]?'완료':'—'}</button>`:o.t=='step'?`<div class="step"><button onclick="stepH('${k}','${o.k}',-${o.s})">−</button><span>${+h[o.k]||0}</span><button onclick="stepH('${k}','${o.k}',${o.s})">+</button></div>`:`<input type="number" inputmode="decimal" step="0.5" placeholder="0" style="width:84px;text-align:center" value="${esc(h[o.k])}" oninput="setH('${k}','${o.k}',this.value)">`)+'</div>'});
+ if(!S.habits.length)x+='<p class="mut">설정에서 루틴을 추가하세요.</p>';
+ S.habits.forEach(o=>{const v=h[o.id];
+  x+=`<div class="hab"><span>${esc(o.name)}${o.type!=='check'&&o.unit?` (${esc(o.unit)})`:''}${o.kpi?'':' <small class="mut">KPI 제외</small>'}</span>`+
+  (o.type==='check'?`<button class="tg ${v?'on':''}" onclick="togH('${k}','${o.id}')">${v?'완료':'—'}</button>`
+  :o.type==='step'?`<div class="step"><button onclick="stepH('${k}','${o.id}',-1)">−</button><span>${+v||0}</span><button onclick="stepH('${k}','${o.id}',1)">+</button></div>`
+  :`<input type="number" inputmode="decimal" step="any" placeholder="0" style="width:84px;text-align:center" value="${esc(v)}" oninput="setH('${k}','${o.id}',this.value)">`)+'</div>'});
  x+='</div>';
  x+=`<div class="card"><h2>컨디션 <small>1 매우 나쁨 · 5 매우 좋음</small></h2><div class="mood">${[1,2,3,4,5].map(n=>`<button class="${d.mood==n?'on':''}" onclick="setD('${k}','mood',${n});render()">${n}</button>`).join('')}</div></div>`;
  x+=`<div class="card"><h2>오늘의 기록</h2><textarea placeholder="오늘 있었던 일, 배운 것, 떠오른 아이디어…" oninput="setD('${k}','note',this.value)">${esc(d.note)}</textarea></div>`;
  $('main').innerHTML=x;
 }
 
+/* ---- week ---- */
 function renderWeek(){
- const m=curW,w=S.weeks[m]||{},ws=wstats(m),T=S.targets,top=w.top3||[{},{},{}];
+ const m=curW,w=S.weeks[m]||{},ws=wstats(m),top=w.top3||[{},{},{}];
  let x=`<div class="datebar"><button onclick="curW=add(curW,-7);render()">‹</button><div class="t">W${isoW(m)}<small>${md(m)} ~ ${md(add(m,6))}</small></div><button onclick="curW=add(curW,7);render()">›</button></div>`;
  x+=`<div class="card"><h2>이번 주 핵심 3 <small>끝났을 때의 모습으로</small></h2>`;
  for(let i=0;i<3;i++){const o=top[i]||{};x+=`<div class="task"><button class="chk ${o.d?'on':''}" onclick="togTop('${m}',${i})">✓</button><input type="text" placeholder="${i+1}." value="${esc(o.t)}" oninput="setTop('${m}',${i},this.value)"></div>`}
  let mc=0,mn=0;for(let i=0;i<7;i++){const d=S.days[add(m,i)];if(d&&d.mit){mn++;if(d.mitD)mc++}}
- x+=`</div><div class="card"><h2>스코어카드 <small>${ws.score} / 6 달성 · MIT ${mc}/${mn}</small></h2><div style="overflow-x:auto"><table><tr><th>지표</th>${WK.map(s=>`<th>${s}</th>`).join('')}<th>합계</th></tr>`;
- KPI.forEach(([k,n])=>{x+=`<tr><td>${n}</td>`;for(let i=0;i<7;i++){const v=((S.days[add(m,i)]||{}).h||{})[k];x+=`<td>${v===true?'✓':+v>0?+v:''}</td>`}x+=`<td style="font-weight:700;color:${ws.met[k]?'var(--ok)':'var(--f)'}">${ws.v[k]}/${T[k]}</td></tr>`});
+ x+=`</div><div class="card"><h2>스코어카드 <small>${ws.score} / ${ws.n} 달성 · MIT ${mc}/${mn}</small></h2><div style="overflow-x:auto"><table><tr><th>지표</th>${WK.map(s=>`<th>${s}</th>`).join('')}<th>합계</th></tr>`;
+ S.habits.forEach(hb=>{const r=ws.res[hb.id];x+=`<tr><td>${esc(hb.name)}</td>`;
+  for(let i=0;i<7;i++){const v=hv(hb.id,add(m,i));x+=`<td>${v===true?'✓':+v>0?+v:''}</td>`}
+  x+=`<td style="font-weight:700;color:${r.t>0?(r.met?'var(--ok)':'var(--f)'):'inherit'}">${r.v}${r.t>0?'/'+r.t:''}</td></tr>`});
  x+='</table></div></div>';
  x+=`<div class="card"><h2>주간 리뷰 <small>${w.done?'완료 ✓':'일요일 20~30분'}</small></h2>`;
- [['wins','이번 주 핵심 성과'],['delays','밀린 일과 원인'],['keep','KEEP 1'],['change','CHANGE 1'],['remove','삭제·재배치할 일정']].forEach(([f,n])=>{x+=`<div class="lbl">${n}</div><textarea style="min-height:60px" oninput="setW('${m}','${f}',this.value)">${esc(w[f])}</textarea>`});
- x+=`<div class="lbl">집중 영역 체감 진척</div>`+[['cs','Career'],['ss','Simnex+R']].map(([f,n])=>`<div class="hab"><span>${n}</span><div class="mood" style="width:210px">${[1,2,3,4,5].map(v=>`<button class="${w[f]==v?'on':''}" onclick="setW('${m}','${f}',${v});render()">${v}</button>`).join('')}</div></div>`).join('');
+ S.rqs.forEach(q=>{x+=`<div class="lbl">${esc(q.name)}</div><textarea style="min-height:60px" oninput="setW('${m}','${q.id}',this.value)">${esc(w[q.id])}</textarea>`});
+ const fg=S.goals.filter(g=>g.lv==='f');
+ if(fg.length)x+=`<div class="lbl">집중 영역 체감 진척</div>`+fg.map(g=>{const rv=(w.rate||{})[g.id];return`<div class="hab"><span>${esc(g.name)}</span><div class="mood" style="width:200px;flex:none">${[1,2,3,4,5].map(v=>`<button class="${rv==v?'on':''}" onclick="setRate('${m}','${g.id}',${v})">${v}</button>`).join('')}</div></div>`}).join('');
  x+=`<button class="btn" onclick="setW('${m}','done',${!w.done});render();toast('${w.done?'리뷰 완료를 취소했어요':'이번 주도 수고했어요!'}')">${w.done?'리뷰 완료 취소':'리뷰 완료'}</button><button class="btn sub" onclick="copyMD('${m}')">옵시디언용 마크다운 복사</button></div>`;
  $('main').innerHTML=x;
 }
 
+/* ---- month ---- */
 function renderMonth(){
  const k=curM,o=S.months[k]||{},[y,mm]=k.split('-');
  let x=`<div class="datebar"><button onclick="curM=addM(curM,-1);render()">‹</button><div class="t">${y}년 ${+mm}월<small>마지막 일요일 리뷰 때 기록</small></div><button onclick="curM=addM(curM,1);render()">›</button></div>`;
  x+=`<div class="card"><h2>이번 달 핵심 목표 3</h2>`+[1,2,3].map(i=>`<input type="text" style="margin-bottom:8px" placeholder="${i}." value="${esc(o['g'+i])}" oninput="setM('${k}','g${i}',this.value)">`).join('')+'</div>';
- x+=`<div class="card"><h2>월말 숫자</h2><div class="grid2">`+MF.map(([f,n,u])=>`<div><div class="lbl" style="margin-top:0">${n} (${u})</div><input type="number" inputmode="decimal" value="${esc(o[f])}" oninput="setM('${k}','${f}',this.value)"></div>`).join('')+'</div></div>';
- x+=`<div class="card"><h2>한 줄 회고 · 7개 영역 점검</h2><textarea oninput="setM('${k}','rv',this.value)">${esc(o.rv)}</textarea></div>`;
- const ks=Object.keys(S.months).sort().reverse().filter(m=>MF.some(([f])=>S.months[m][f]!==''&&S.months[m][f]!=null));
- if(ks.length)x+=`<div class="card"><h2>추이</h2><div style="overflow-x:auto"><table><tr><th>월</th><th>순자산</th><th>주택자금</th><th>체중</th><th>체지방</th><th>골격근</th></tr>`+ks.map(m=>{const r=S.months[m];return`<tr><td>${m.slice(2).replace('-','.')}</td><td>${esc(r.nw)||'-'}</td><td>${esc(r.hf)||'-'}</td><td>${esc(r.wt)||'-'}</td><td>${esc(r.bf)||'-'}</td><td>${esc(r.mu)||'-'}</td></tr>`}).join('')+'</table></div></div>';
+ x+=`<div class="card"><h2>월말 숫자 <small>항목은 설정에서 편집</small></h2><div class="grid2">`+S.mfields.map(f=>`<div><div class="lbl" style="margin-top:0">${esc(f.name)}${f.unit?' ('+esc(f.unit)+')':''}</div><input type="number" inputmode="decimal" step="any" value="${esc(o[f.id])}" oninput="setM('${k}','${f.id}',this.value)"></div>`).join('')+'</div></div>';
+ x+=`<div class="card"><h2>한 줄 회고 · 영역 점검</h2><textarea oninput="setM('${k}','rv',this.value)">${esc(o.rv)}</textarea></div>`;
+ const ks=Object.keys(S.months).sort().reverse().filter(m=>S.mfields.some(f=>S.months[m][f.id]!==''&&S.months[m][f.id]!=null));
+ if(ks.length&&S.mfields.length)x+=`<div class="card"><h2>추이</h2><div style="overflow-x:auto"><table><tr><th>월</th>${S.mfields.map(f=>`<th>${esc(f.name)}</th>`).join('')}</tr>`+ks.map(m=>`<tr><td>${m.slice(2).replace('-','.')}</td>${S.mfields.map(f=>`<td>${esc(S.months[m][f.id])||'-'}</td>`).join('')}</tr>`).join('')+'</table></div></div>';
  $('main').innerHTML=x;
 }
+
+/* ---- settings ---- */
+const OP={};
+const sec=(k,t,sub,body)=>`<details class="card" ${OP[k]?'open':''} ontoggle="OP['${k}']=this.open"><summary>${t}<small>${sub} ▾</small></summary><div style="margin-top:12px">${body}</div></details>`;
+const fi=(l,i,f,lab,o={})=>`<label class="fld" style="flex:${o.fl||1}"><span class="sm">${lab}</span><input type="${o.num?'number':o.date?'date':'text'}" ${o.num?'inputmode="decimal" step="any"':''} placeholder="${o.ph||''}" value="${esc(S[l][i][f])}" ${o.date?'onchange':'oninput'}="sv('${l}',${i},'${f}',this.value,${!!o.num})"></label>`;
+const se=(l,i,f,lab,opts,o={})=>`<label class="fld" style="flex:${o.fl||1}"><span class="sm">${lab}</span><select onchange="sv('${l}',${i},'${f}',this.value);render()">${Object.entries(opts).map(([k,v])=>`<option value="${k}" ${S[l][i][f]==k?'selected':''}>${v}</option>`).join('')}</select></label>`;
+const ctl=(l,i,n)=>`<button class="ibtn" onclick="mv('${l}',${i},-1)">↑</button><button class="ibtn" onclick="mv('${l}',${i},1)">↓</button><button class="ibtn" style="color:var(--f)" data-n="${esc(n)}" onclick="del('${l}',${i},this.dataset.n)">✕</button>`;
+const addB=(l,t)=>`<button class="add" onclick="addI('${l}')">+ ${t}</button>`;
 
 function renderSet(){
- let x=`<div class="card"><h2>주간 목표</h2>`+KPI.map(([k,n,u])=>`<div class="hab"><span>${n} (${u})</span><input type="number" inputmode="decimal" style="width:90px;text-align:center" value="${S.targets[k]}" oninput="S.targets['${k}']=+this.value;save()"></div>`).join('')+'</div>';
- x+=`<div class="card"><h2>연간 목표</h2>`+S.goals.map((g,i)=>`<div class="lbl"><span class="tag ${g.lv}">${LV[g.lv]}</span></div><input type="text" style="margin-bottom:4px" value="${esc(g.name)}" oninput="S.goals[${i}].name=this.value;save()"><input type="text" value="${esc(g.goal)}" oninput="S.goals[${i}].goal=this.value;save()">`).join('')+`<div class="hab" style="margin-top:8px"><span>자산 목표 (억)</span><input type="number" inputmode="decimal" style="width:90px;text-align:center" value="${S.assetGoal}" oninput="S.assetGoal=+this.value||10;save()"></div></div>`;
- x+=`<div class="card"><h2>D-Day</h2>`+S.ddays.map((d,i)=>`<div class="task"><input type="text" value="${esc(d.name)}" oninput="S.ddays[${i}].name=this.value;save()"><input type="date" style="width:150px;flex:none" value="${esc(d.date)}" onchange="S.ddays[${i}].date=this.value;save()"></div>`).join('')+'</div>';
- x+=`<div class="card"><h2>백업 · 복원 <small>주간 리뷰 때 백업 권장</small></h2><p class="mut">기록은 이 기기의 이 브라우저에만 저장돼요. 브라우저 데이터를 지우면 함께 사라지니 정기적으로 백업하세요.</p><button class="btn" onclick="copy(JSON.stringify(S),'백업 데이터를 복사했어요')">백업 데이터 복사</button><button class="btn sub" onclick="dl()">백업 파일 다운로드</button><div class="lbl">복원 (백업 데이터 붙여 넣기)</div><textarea id="imp" style="min-height:70px"></textarea><button class="btn sub" onclick="imp()">복원하기</button><button class="btn sub" style="color:var(--f)" onclick="if(confirm('모든 기록을 지울까요? 되돌릴 수 없어요.')){localStorage.removeItem(KEY);location.reload()}">전체 초기화</button></div>`;
+ let x='';
+ x+=sec('basic','기본','제목 · 슬로건',`<div class="lbl" style="margin-top:0">상단 제목</div><input type="text" value="${esc(S.title)}" oninput="S.title=this.value;save();hdr()"><div class="lbl">슬로건</div><input type="text" value="${esc(S.slogan)}" oninput="S.slogan=this.value;save();hdr()">`);
+ x+=sec('goals','연간 목표',S.goals.length+'개',S.goals.map((g,i)=>`<div class="item"><div class="row">${se('goals',i,'lv','단계',LV)}${fi('goals',i,'name','영역',{fl:2})}</div><div class="row">${fi('goals',i,'goal','결과물')}</div><div class="row">${fi('goals',i,'metric','측정 기준',{ph:'예: 순자산 5억'})}</div><div class="row end">${ctl('goals',i,g.name)}</div></div>`).join('')+addB('goals','목표 추가')+`<p class="mut" style="margin-top:8px">'집중' 단계 목표는 주간 리뷰의 체감 진척에 자동으로 나타나요.</p>`);
+ x+=sec('habits','루틴 · 스코어카드',S.habits.length+'개',S.habits.map((h,i)=>`<div class="item"><div class="row">${fi('habits',i,'name','이름',{fl:3})}${se('habits',i,'type','입력 방식',HT,{fl:3})}</div><div class="row">${fi('habits',i,'unit','단위')}${h.type==='step'?fi('habits',i,'step','증감 단위',{num:1}):''}${fi('habits',i,'target','주간 목표',{num:1,ph:'0=없음'})}</div><div class="row end"><label class="cb"><input type="checkbox" ${h.kpi?'checked':''} onchange="sv('habits',${i},'kpi',this.checked);render()">스코어카드 포함</label>${ctl('habits',i,h.name)}</div></div>`).join('')+addB('habits','루틴 추가')+`<p class="mut" style="margin-top:8px">체크=주간 횟수 · 카운터=주간 합계 · 숫자 입력=주간 평균. 주간 목표가 0이면 스코어 집계에서 빠져요.</p>`);
+ x+=sec('themes','요일 테마','주간 리듬',WKI.map(d=>`<div class="hab"><span>${DOW[d]}</span><input type="text" style="width:75%" value="${esc(S.themes[d])}" oninput="S.themes[${d}]=this.value;save()"></div>`).join(''));
+ x+=sec('ddays','D-Day',S.ddays.length+'개',S.ddays.map((d,i)=>`<div class="item"><div class="row">${fi('ddays',i,'name','이름',{fl:3})}${fi('ddays',i,'date','날짜',{fl:3,date:1})}</div><div class="row end">${ctl('ddays',i,d.name)}</div></div>`).join('')+addB('ddays','D-Day 추가'));
+ x+=sec('mfields','월말 숫자 항목',S.mfields.length+'개',S.mfields.map((f,i)=>`<div class="item"><div class="row">${fi('mfields',i,'name','항목',{fl:2})}${fi('mfields',i,'unit','단위')}</div><div class="row">${fi('mfields',i,'goal','목표값',{num:1,ph:'비우면 막대 없음'})}${se('mfields',i,'dir','방향',DIR)}</div><div class="row end">${ctl('mfields',i,f.name)}</div></div>`).join('')+addB('mfields','항목 추가')+`<p class="mut" style="margin-top:8px">항목을 삭제해도 지난 기록은 지워지지 않아요. 같은 항목을 다시 만들면 새 항목으로 시작돼요.</p>`);
+ x+=sec('rqs','주간 리뷰 질문',S.rqs.length+'개',S.rqs.map((q,i)=>`<div class="item"><div class="row">${fi('rqs',i,'name','질문')}</div><div class="row end">${ctl('rqs',i,q.name)}</div></div>`).join('')+addB('rqs','질문 추가'));
+ x+=`<div class="card"><h2>백업 · 복원 <small>주간 리뷰 때 백업 권장</small></h2><p class="mut">기록은 이 기기의 이 브라우저에만 저장돼요. 브라우저 데이터를 지우면 함께 사라지니 정기적으로 백업하세요.</p><button class="btn" onclick="copy(JSON.stringify(S),'백업 데이터를 복사했어요')">백업 데이터 복사</button><button class="btn sub" onclick="dl()">백업 파일 다운로드</button><div class="lbl">복원 (백업 데이터 붙여 넣기)</div><textarea id="imp" style="min-height:70px"></textarea><button class="btn sub" onclick="imp()">복원하기</button><button class="btn sub" style="color:var(--f)" onclick="if(confirm('모든 기록과 설정을 지울까요? 되돌릴 수 없어요.')){localStorage.removeItem(KEY);location.reload()}">전체 초기화</button></div>`;
  $('main').innerHTML=x;
 }
 
+/* ---- utils ---- */
 function copyMD(m){
- const w=S.weeks[m]||{},ws=wstats(m),T=S.targets;
- let s=`# WEEK ${isoW(m)} (${m} ~ ${add(m,6)})\n\n## 핵심 3\n`+(w.top3||[]).map(o=>`- [${o.d?'x':' '}] ${o.t||''}`).join('\n')+`\n\n## 스코어카드 (${ws.score}/6)\n| 지표 | 결과 | 목표 |\n|---|---|---|\n`+KPI.map(([k,n,u])=>`| ${n} | ${ws.v[k]}${u} | ${T[k]}${u} |`).join('\n')+'\n\n## 일간\n';
+ const w=S.weeks[m]||{},ws=wstats(m);
+ let s=`# WEEK ${isoW(m)} (${m} ~ ${add(m,6)})\n\n## 핵심 3\n`+(w.top3||[]).map(o=>`- [${o.d?'x':' '}] ${o.t||''}`).join('\n')+`\n\n## 스코어카드 (${ws.score}/${ws.n})\n| 지표 | 결과 | 목표 |\n|---|---|---|\n`+S.habits.map(h=>{const r=ws.res[h.id];return`| ${h.name} | ${r.v}${h.unit} | ${r.t>0?r.t+h.unit:'-'} |`}).join('\n')+'\n\n## 일간\n';
  for(let i=0;i<7;i++){const k=add(m,i),d=S.days[k];if(!d)continue;s+=`- ${md(k)}(${DOW[parse(k).getDay()]}) MIT: ${d.mit||'-'} ${d.mitD?'✓':''}${d.mood?' · 컨디션 '+d.mood:''}${d.note?'\n  - '+d.note.replace(/\n/g,' '):''}\n`}
- s+=`\n## 리뷰\n- 핵심 성과: ${w.wins||''}\n- 밀린 일과 원인: ${w.delays||''}\n- KEEP: ${w.keep||''}\n- CHANGE: ${w.change||''}\n- 삭제·재배치: ${w.remove||''}\n- 체감 진척: Career ${w.cs||'-'} / Simnex+R ${w.ss||'-'}\n`;
- copy(s,'마크다운을 복사했어요');
+ s+='\n## 리뷰\n'+S.rqs.map(q=>`- ${q.name}: ${w[q.id]||''}`).join('\n');
+ const fg=S.goals.filter(g=>g.lv==='f');if(fg.length)s+='\n- 체감 진척: '+fg.map(g=>`${g.name} ${(w.rate||{})[g.id]||'-'}`).join(' / ');
+ copy(s+'\n','마크다운을 복사했어요');
 }
 function copy(s,msg){const ok=()=>toast(msg);if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(s).then(ok,()=>fb(s,ok));else fb(s,ok)}
 function fb(s,ok){const t=document.createElement('textarea');t.value=s;document.body.appendChild(t);t.select();try{document.execCommand('copy');ok()}catch(e){alert('복사에 실패했어요')}t.remove()}
 function dl(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download='myos-backup-'+today()+'.json';a.click()}
-function imp(){try{const o=JSON.parse($('#imp').value);if(!o||!o.days)throw 0;S=o;fill();save();toast('복원했어요');show('home')}catch(e){alert('백업 형식이 올바르지 않아요')}}
+function imp(){try{const o=JSON.parse($('#imp').value);if(!o||!o.days)throw 0;S=o;migrate();fill();save();toast('복원했어요');show('home')}catch(e){alert('백업 형식이 올바르지 않아요')}}
 function toast(m){const el=$('#toast');el.textContent=m;el.classList.add('show');clearTimeout(window._t);window._t=setTimeout(()=>el.classList.remove('show'),1800)}
 
 let tab='home',curD=today(),curW=monday(today()),curM=today().slice(0,7);
 const R={home:renderHome,day:renderDay,week:renderWeek,month:renderMonth,set:renderSet};
-function render(){$('#hsub').textContent=today().replace(/-/g,'.')+' · W'+isoW(today())+' · 시작한 것을 완성하자';R[tab]()}
+function hdr(){$('#htitle').textContent=S.title||'My OS';$('#hsub').textContent=today().replace(/-/g,'.')+' · W'+isoW(today())+(S.slogan?' · '+S.slogan:'')}
+function render(){hdr();R[tab]()}
 function show(t){tab=t;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t==t));window.scrollTo(0,0);render()}
 function goDay(k){curD=k;show('day')}
 function goWeek(m){curW=m;show('week')}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&tab=='home')render()});
-fill();show('home');
+migrate();fill();save();show('home');
 </script>
 </body>
 </html>
