@@ -21,6 +21,8 @@ textarea{resize:vertical;line-height:1.55}
 .top{padding:calc(18px + env(safe-area-inset-top)) 16px 8px;text-align:center;position:relative}
 .top h1{font-size:26px;font-weight:800;letter-spacing:-.5px}
 .gear{position:absolute;right:14px;top:calc(18px + env(safe-area-inset-top));width:36px;height:36px;border:1px solid var(--line);border-radius:10px;color:var(--mut);font-size:16px}
+.sync{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--mut);margin-top:4px;padding:2px 9px;border-radius:20px}
+.sync i{width:6px;height:6px;border-radius:50%;display:inline-block}
 .tabs{position:sticky;top:0;z-index:20;background:rgba(11,11,12,.92);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);padding:8px 16px;display:flex;justify-content:center}
 .seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:3px;gap:2px}
 .seg button{padding:7px 16px;border-radius:9px;font-size:13px;font-weight:600;color:var(--mut)}
@@ -159,7 +161,7 @@ input[type=range]{padding:0;border:0;background:transparent;height:20px;flex:1;a
 </style>
 </head>
 <body>
-<div class="top"><h1>Orbit Archive</h1><button class="gear" onclick="openBackup()">⚙</button></div>
+<div class="top"><h1>Orbit Archive</h1><button class="sync" id="sync" onclick="openSettings()"></button><button class="gear" onclick="openSettings()">⚙</button></div>
 <div class="tabs"><div class="seg"><button data-p="weekly" onclick="go('weekly')">Weekly</button><button data-p="annual" onclick="go('annual')">Annual</button><button data-p="kb" onclick="go('kb')">Knowledge</button></div></div>
 <main id="main"></main>
 <div class="ov" id="ov" onclick="if(event.target===this)closeM()"><div class="md" id="md"></div></div>
@@ -206,10 +208,91 @@ function seed(){const cy=new Date().getFullYear(),now=Date.now();
 let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S||typeof S!=='object')S=seed();
 function fix(){['days','weeks','years'].forEach(k=>{if(!S[k]||typeof S[k]!=='object')S[k]={}});['sched','notes'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=[]})}
-function save(){localStorage.setItem(KEY,JSON.stringify(S))}
+function saveLocal(){localStorage.setItem(KEY,JSON.stringify(S))}
+function save(){saveLocal();if(!syncOn())return;SC.dirty=true;scSave();setSync('pending');clearTimeout(pushT);pushT=setTimeout(push,1500)}
 function dayO(k){let d=S.days[k];if(!d)d=S.days[k]={};if(!d.b3)d.b3=[{},{},{}];if(!d.bd)d.bd=[];if(!d.r)d.r={};if(d.memo==null)d.memo='';return d}
 function weekO(m){let w=S.weeks[m];if(!w)w=S.weeks[m]={f:[0,1,2].map(()=>({id:uid(),t:'',st:''}))};return w}
 function yearO(y){if(!S.years[y])S.years[y]={tasks:[],weekly:['','','','','','',''],daily:[]};return S.years[y]}
+
+/* ---------- SYNC (Google Sheets) ---------- */
+const SKEY='orbit-sync';
+let SC;try{SC=JSON.parse(localStorage.getItem(SKEY))}catch(e){}
+if(!SC||typeof SC!=='object')SC={};
+if(!SC.dev)SC.dev=uid()+uid();
+function scSave(){localStorage.setItem(SKEY,JSON.stringify(SC))}
+scSave();
+const syncOn=()=>!!(SC.url&&SC.token);
+let pushT=null,pushing=false,again=false,syncState='off';
+function setSync(s){syncState=s;const el=$('#sync');if(!el)return;
+ const M={off:['Local only','#5c5c63'],pending:['Unsaved changes','#8b8b92'],saving:['Syncing…','#8b8b92'],ok:['Synced','#9be3b5'],offline:['Offline · will retry','#e0b252'],err:['Sync error · tap','#c46a6a']};
+ const[t,c]=M[s]||M.off;el.innerHTML=`<i style="background:${c}"></i>${t}`}
+async function api(params){const u=SC.url+'?'+new URLSearchParams(Object.assign({token:SC.token},params)).toString();const r=await fetch(u,{cache:'no-store'});return r.json()}
+async function post(body){const r=await fetch(SC.url,{method:'POST',body:JSON.stringify(Object.assign({token:SC.token,dev:SC.dev},body))});return r.json()}
+async function push(force){
+ if(!syncOn())return;
+ if(pushing){again=true;return}
+ pushing=true;clearTimeout(pushT);setSync('saving');
+ const data=JSON.stringify(S);
+ try{
+  const res=await post({base:SC.ver||0,force:!!force,data});
+  pushing=false;
+  if(res.ok){SC.ver=res.ver;SC.last=Date.now();SC.dirty=JSON.stringify(S)!==data;scSave();setSync(SC.dirty?'pending':'ok');
+   if(SC.dirty||again){again=false;pushT=setTimeout(push,800)}}
+  else if(res.error==='conflict'){again=false;conflict()}
+  else{setSync('err');toast('Sync error: '+(res.error||'unknown'))}
+ }catch(e){pushing=false;setSync('offline')}
+}
+async function pullFull(){
+ setSync('saving');
+ try{const res=await api({});
+  if(!res.ok){setSync('err');toast('Sync error: '+(res.error||'unknown'));return false}
+  if(res.data){S=JSON.parse(res.data);fix();saveLocal()}
+  SC.ver=res.ver;SC.dirty=false;SC.last=Date.now();scSave();setSync('ok');render();return true
+ }catch(e){setSync('offline');return false}
+}
+function conflict(){
+ const load=confirm('Another device saved newer data.\n\nOK: Load the newer data (unsynced edits on this device will be lost)\nCancel: Keep this device\'s data and overwrite the sheet');
+ if(load)pullFull();else push(true);
+}
+function busy(){const a=document.activeElement;return $('#ov').classList.contains('show')||(a&&a.matches&&a.matches('input,textarea,select'))||!!drag}
+async function sync(){
+ if(!syncOn()||pushing)return;
+ try{
+  const m=await api({meta:1});
+  if(!m.ok){setSync('err');return}
+  if(m.ver>(SC.ver||0)){
+   if(m.dev===SC.dev){SC.ver=m.ver;scSave();if(SC.dirty)push();else setSync('ok');return}
+   if(SC.dirty){conflict();return}
+   if(busy())return;
+   await pullFull();
+  }else if(SC.dirty)push();else setSync('ok');
+ }catch(e){setSync('offline')}
+}
+function flush(){
+ if(!syncOn()||!SC.dirty||pushing)return;clearTimeout(pushT);
+ const b=JSON.stringify({token:SC.token,dev:SC.dev,base:SC.ver||0,data:JSON.stringify(S)});
+ let sent=false;try{sent=!!(navigator.sendBeacon&&navigator.sendBeacon(SC.url,new Blob([b],{type:'text/plain;charset=UTF-8'})))}catch(e){}
+ if(!sent)push();
+}
+async function connect(){
+ const url=$('#surl').value.trim(),token=$('#stok').value.trim();
+ if(!/^https:\/\/script\.google\.com\/.+\/exec$/.test(url))return alert('Paste the Web app URL ending with /exec');
+ if(!token)return alert('Enter your token');
+ SC.url=url;SC.token=token;SC.ver=0;SC.dirty=false;
+ toast('Connecting…');
+ try{
+  const m=await api({meta:1});
+  if(!m.ok){SC.url=SC.token='';scSave();return alert(m.error==='unauthorized'?'Wrong token':'Error: '+m.error)}
+  scSave();
+  if(m.ver>0){
+   if(confirm('The sheet already has data.\n\nOK: Load data from the sheet (replaces this device)\nCancel: Upload this device\'s data (replaces the sheet)'))await pullFull();
+   else await push(true);
+  }else await push(true);
+  closeM();toast('Connected');
+ }catch(e){SC.url=SC.token='';scSave();alert('Could not reach the script.\nCheck the URL and that access is set to "Anyone".')}
+}
+function disconnect(){if(!confirm('Disconnect sync?\nData stays on this device and in the sheet.'))return;SC.url=SC.token='';SC.ver=0;SC.dirty=false;scSave();setSync('off');closeM();toast('Disconnected')}
+async function syncNow(){closeM();if(SC.dirty)await push();await sync();toast(syncState==='ok'?'Synced':'Check sync status')}
 
 let page='weekly',cur=today(),bdF='all',newCat='w',editMode=false,gScroll=null,kbQ='',kbCat='';
 let year=(()=>{const d=new Date();return d.getMonth()===11?d.getFullYear()+1:d.getFullYear()})();
@@ -360,7 +443,7 @@ function renderKB(){const cs=[...new Set(S.notes.map(n=>n.cat).filter(Boolean))]
 function renderKBList(){const el=$('#kbl');if(!el)return;const q=kbQ.toLowerCase().trim();
  const list=S.notes.filter(n=>(!kbCat||n.cat===kbCat)&&(!q||((n.title||'')+' '+(n.body||'')+' '+(n.cat||'')).toLowerCase().includes(q))).sort((a,b)=>(b.up||0)-(a.up||0));
  el.innerHTML=list.length?`<table class="kt"><tr><th>Title</th><th style="width:30%">Category</th><th style="width:64px;text-align:right">Updated</th></tr>${list.map(n=>{const pv=(n.body||'').split('\n').find(l=>l.trim())||'';return`<tr class="r" onclick="openNote('${n.id}')"><td><div class="tt">${esc(n.title)||'Untitled'}</div>${pv?`<div class="mut pv">${esc(pv)}</div>`:''}</td><td>${n.cat?`<span class="tag">${esc(n.cat)}</span>`:''}</td><td class="mut" style="text-align:right">${ago(n.up)}</td></tr>`}).join('')}</table>`:'<div class="empty">No notes</div>'}
-function newNote(){const n={id:uid(),title:'',cat:kbCat||'',body:'',up:Date.now()};S.notes.push(n);save();openNote(n.id)}
+function newNote(){const n={id:uid(),title:'',cat:kbCat||'',body:'',up:Date.now()};S.notes.push(n);saveLocal();openNote(n.id)}
 function openNote(id){const n=S.notes.find(x=>x.id===id);if(!n)return;const cs=[...new Set(S.notes.map(x=>x.cat).filter(Boolean))];
  openM(`<h3><span class="mut">Knowledge Base</span><button class="ib" onclick="closeM()">✕</button></h3>
  <input value="${esc(n.title)}" placeholder="Title" style="font-size:19px;font-weight:700;background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:8px 2px" oninput="nSet('${id}','title',this.value)">
@@ -372,21 +455,33 @@ function nDel(id){if(!confirm('Delete this note?'))return;S.notes=S.notes.filter
 
 /* ---------- common ---------- */
 function openM(html,full){const m=$('#md');m.className='md'+(full?' full':'');m.innerHTML=html;m.scrollTop=0;$('#ov').classList.add('show')}
-function closeM(){$('#ov').classList.remove('show');S.notes=S.notes.filter(n=>(n.title||'').trim()||(n.body||'').trim()||(n.cat||'').trim());save();render()}
+function closeM(){$('#ov').classList.remove('show');const n=S.notes.length;S.notes=S.notes.filter(x=>(x.title||'').trim()||(x.body||'').trim()||(x.cat||'').trim());if(S.notes.length!==n)saveLocal();render()}
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#ov').classList.contains('show'))closeM()});
-function openBackup(){openM(`<h3>Backup & Restore <button class="ib" onclick="closeM()">✕</button></h3><div class="mut">Data lives only in this browser on this device. Back up regularly (e.g. every Sunday).</div>
- <button class="btn" onclick="copyTxt(JSON.stringify(S))">Copy backup data</button><button class="btn g" onclick="dl()">Download backup file</button>
+function openSettings(){const on=syncOn();
+ openM(`<h3>Settings <button class="ib" onclick="closeM()">✕</button></h3>
+ <div class="fl" style="margin-top:4px">GOOGLE SHEETS SYNC</div>
+ ${on?`<div class="mut">Connected${SC.last?' · last synced '+esc(new Date(SC.last).toLocaleString()):''}</div>
+ <div class="row"><button class="btn" style="flex:1" onclick="syncNow()">Sync now</button><button class="btn g" style="flex:1" onclick="disconnect()">Disconnect</button></div>`
+ :`<div class="mut">Paste your Apps Script Web app URL and token.</div>
+ <input id="surl" placeholder="https://script.google.com/macros/s/.../exec" style="margin-top:8px" autocapitalize="off" autocorrect="off" spellcheck="false">
+ <input id="stok" placeholder="Token" style="margin-top:8px" autocapitalize="off" autocorrect="off" spellcheck="false">
+ <button class="btn" onclick="connect()">Connect</button>`}
+ <div class="fl" style="margin-top:18px">BACKUP & RESTORE</div><div class="mut">A copy is also kept in this browser. Back up regularly (e.g. every Sunday).</div>
+ <button class="btn g" onclick="copyTxt(JSON.stringify(S))">Copy backup data</button><button class="btn g" onclick="dl()">Download backup file</button>
  <div class="fl">RESTORE — PASTE BACKUP DATA</div><textarea id="imp" style="min-height:90px"></textarea><button class="btn g" onclick="imp()">Restore</button>
- <button class="btn r" onclick="if(confirm('Erase all data? This cannot be undone.')){localStorage.removeItem(KEY);location.reload()}">Erase all data</button>`)}
+ <button class="btn r" onclick="if(confirm('Erase all data on this device and disconnect sync?\\nThe Google Sheet copy is kept.')){localStorage.removeItem(KEY);localStorage.removeItem(SKEY);location.reload()}">Erase this device & disconnect</button>`)}
 function copyTxt(s){const ok=()=>toast('Copied');if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(s).then(ok,()=>fb(s,ok));else fb(s,ok)}
 function fb(s,ok){const t=document.createElement('textarea');t.value=s;document.body.appendChild(t);t.select();try{document.execCommand('copy');ok()}catch(e){alert('Copy failed')}t.remove()}
 function dl(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download='orbit-backup-'+today()+'.json';a.click()}
-function imp(){try{const o=JSON.parse($('#imp').value);if(!o||typeof o!=='object'||!o.years)throw 0;S=o;fix();save();closeM();toast('Restored')}catch(e){alert('Invalid backup data')}}
+function imp(){try{const o=JSON.parse($('#imp').value);if(!o||typeof o!=='object'||!o.years)throw 0;S=o;fix();saveLocal();closeM();toast('Restored');if(syncOn()){SC.dirty=true;scSave();push(true)}}catch(e){alert('Invalid backup data')}}
 function toast(m){const el=$('#toast');el.textContent=m;el.classList.add('show');clearTimeout(window._t);window._t=setTimeout(()=>el.classList.remove('show'),1800)}
 function render(){document.querySelectorAll('.seg button').forEach(b=>b.classList.toggle('on',b.dataset.p===page));if(page==='weekly')renderWeekly();else if(page==='annual')renderAnnual();else renderKB()}
 function go(p){page=p;window.scrollTo(0,0);render()}
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&page==='weekly'&&!$('#ov').classList.contains('show')&&!document.activeElement.matches('input,textarea'))render()});
-fix();save();render();
+document.addEventListener('visibilitychange',()=>{if(document.hidden){flush();return}if(page==='weekly'&&!busy())render();sync()});
+window.addEventListener('pagehide',flush);
+window.addEventListener('online',()=>sync());
+setInterval(()=>{if(!document.hidden)sync()},60000);
+fix();saveLocal();setSync(syncOn()?(SC.dirty?'pending':'saving'):'off');render();if(syncOn())sync();
 </script>
 </body>
 </html>
