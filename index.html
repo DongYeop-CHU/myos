@@ -144,6 +144,18 @@ input[type=range]{padding:0;border:0;background:transparent;height:20px;flex:1;a
 .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#e7e7e7;color:#111;padding:8px 16px;border-radius:20px;font-size:13px;font-weight:600;opacity:0;transition:.25s;pointer-events:none;z-index:60;white-space:nowrap}
 .toast.show{opacity:1}
 .empty{color:var(--dim);font-size:13px;padding:12px 0;text-align:center}
+.calic{font-size:11px;color:var(--mut);margin-left:4px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:6px auto 0;max-width:360px}
+.cal .cw{text-align:center;font-size:11px;color:var(--mut);padding:4px 0}
+.cal button{aspect-ratio:1;border-radius:9px;font-size:14px;position:relative;color:#d6d6da;border:1px solid transparent}
+.cal button:hover{background:#222226}
+.cal button.wk{background:#1d1d21}
+.cal button.td{border-color:#8b8b92;color:#fff;font-weight:700}
+.cal button.sel{background:#e7e7e7;color:#111;font-weight:700}
+.cal .cd{position:absolute;bottom:5px;left:50%;transform:translateX(-50%);display:flex;gap:3px}
+.cal .cd i{width:4px;height:4px;border-radius:50%;background:#8b8b92}
+.cal .cd i.s{background:var(--imp)}
+.cal button.sel .cd i{background:#111}
 </style>
 </head>
 <body>
@@ -213,7 +225,7 @@ function renderWeekly(){
  <div class="card"><div class="ch"><h2>Scheduled</h2><span class="sub">${sc.length} this week</span></div>
  ${sc.length?sc.map(x=>`<div class="sch"><span class="d ${x.d===t?'today':''}">${mdd(x.d)} ${DOW[parse(x.d).getDay()]}</span><input class="cell" value="${esc(x.t)}" oninput="schS('${x.id}',this.value)"><button class="x" onclick="schDel('${x.id}')">✕</button></div>`).join(''):'<div class="empty">No schedule this week</div>'}
  <div class="row" style="margin-top:10px"><input type="date" id="sd" value="${cur}" style="width:148px;flex:none;padding:7px"><input id="stx" placeholder="Add schedule" onkeydown="if(event.key==='Enter'&&!event.isComposing)schAdd()"></div><button class="add" onclick="schAdd()">+ Add</button></div></div>`;
- h+=`<div class="datebar"><button class="ib" onclick="shift(-1)">‹</button><div class="datebox">${dots(cur)} (${DOW[dw]})<small>${cur===t?'Today':'<span onclick="cur=today();render()" style="text-decoration:underline;cursor:pointer">Go to today</span>'}${Y.weekly[dw]?' · '+esc(Y.weekly[dw]):''}</small></div><button class="ib" onclick="shift(1)">›</button></div>`;
+ h+=`<div class="datebar"><button class="ib" onclick="shift(-1)">‹</button><div class="datebox" style="cursor:pointer" onclick="openCal()">${dots(cur)} (${DOW[dw]})<span class="calic">▾</span><small>${cur===t?'Today':'<span onclick="event.stopPropagation();cur=today();render()" style="text-decoration:underline;cursor:pointer">Go to today</span>'}${Y.weekly[dw]?' · '+esc(Y.weekly[dw]):''}</small></div><button class="ib" onclick="shift(1)">›</button></div>`;
  const list=d.bd.map((x,i)=>({x,i})).filter(o=>bdF==='all'||o.x.cat===bdF),dn=d.bd.filter(x=>x.done).length;
  h+=`<div class="card"><div class="ch"><h2>Daily To Do</h2>${Y.daily.length?`<div class="chips">${Y.daily.map(r=>`<button class="chip ${d.r[r.id]?'on':''}" onclick="rt('${r.id}')">${d.r[r.id]?'✓ ':''}${esc(r.t)||'Routine'}</button>`).join('')}</div>`:''}</div>
  <div class="split"><div><div class="fl" style="margin-top:0">BIG 3</div>${d.b3.map((b,i)=>`<div class="b3 ${b.d?'done':''}"><button class="num ${b.d?'on':''}" onclick="b3t(${i})">${i+1}</button><input value="${esc(b.t)}" placeholder="Most important task ${i+1}" oninput="b3s(${i},this.value)"></div>`).join('')}</div>
@@ -243,6 +255,23 @@ function pull(){const d=dayO(cur);let n=0;
  for(let k=1;k<=14;k++){const p=S.days[add(cur,-k)];if(!p||!p.bd||!p.bd.length)continue;
   p.bd.forEach(x=>{if(!x.done&&!x.can&&!d.bd.some(y=>y.t===x.t)){d.bd.push({id:uid(),cat:x.cat,t:x.t,imp:x.imp,done:false,can:false});n++}});break}
  save();render();toast(n?`Pulled ${n} task${n>1?'s':''}`:'Nothing to pull')}
+
+/* ---------- CALENDAR ---------- */
+let calM=null;
+function openCal(){calM=cur.slice(0,7);drawCal()}
+function calShift(n){const[y,m]=calM.split('-').map(Number);const d=new Date(y,m-1+n,1);calM=d.getFullYear()+'-'+pad(d.getMonth()+1);drawCal()}
+function hasData(k){const d=S.days[k];if(!d)return false;return !!((d.bd&&d.bd.length)||(d.memo&&d.memo.trim())||(d.b3&&d.b3.some(b=>b.t)))}
+function drawCal(){
+ const[y,m]=calM.split('-').map(Number),off=(new Date(y,m-1,1).getDay()+6)%7,n=new Date(y,m,0).getDate(),t=today(),wm=monday(cur);
+ const sc=new Set(S.sched.map(x=>x.d));
+ let g=['M','T','W','T','F','S','S'].map(x=>`<span class="cw">${x}</span>`).join('')+'<span></span>'.repeat(off);
+ for(let i=1;i<=n;i++){const k=y+'-'+pad(m)+'-'+pad(i),c=[monday(k)===wm?'wk':'',k===t?'td':'',k===cur?'sel':''].join(' ');
+  g+=`<button class="${c}" onclick="pickDate('${k}')">${i}<span class="cd">${hasData(k)?'<i></i>':''}${sc.has(k)?'<i class="s"></i>':''}</span></button>`}
+ openM(`<h3><button class="ib" onclick="calShift(-1)">‹</button><span>${MON[m-1]} ${y}</span><button class="ib" onclick="calShift(1)">›</button></h3>
+ <div class="cal">${g}</div>
+ <div class="legend" style="margin-top:10px;justify-content:center"><span><i style="background:#8b8b92;border-radius:50%"></i>Has notes</span><span><i style="background:var(--imp);border-radius:50%"></i>Scheduled</span></div>
+ <div class="row"><button class="btn g" style="flex:1" onclick="pickDate(today())">Today</button><button class="btn g" style="flex:1" onclick="closeM()">Close</button></div>`)}
+function pickDate(k){cur=k;closeM()}
 
 /* ---------- ANNUAL ---------- */
 const colStart=(y,c)=>new Date(y,Math.floor(c/4),(c%4)*7+1);
